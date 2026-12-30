@@ -1,0 +1,45 @@
+name: Hapus video lama
+
+on:
+  schedule:
+    - cron: '30 17 * * *'
+  workflow_dispatch:
+
+jobs:
+  hapus:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hapus video berumur lebih dari 3 hari
+        env:
+          CLOUD_NAME: vf0xlype
+          API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.parse
+          from datetime import datetime, timedelta, timezone
+
+          cloud = os.environ['CLOUD_NAME']
+          kunci = base64.b64encode(
+              f"{os.environ['API_KEY']}:{os.environ['API_SECRET']}".encode()
+          ).decode()
+
+          hari_ini = (datetime.now(timezone.utc) + timedelta(hours=7)).date()
+
+          for mundur in range(3, 61):
+              tanggal = (hari_ini - timedelta(days=mundur)).isoformat()
+              prefix = f"banyuwangi-soccer/{tanggal}/"
+              url = (f"https://api.cloudinary.com/v1_1/{cloud}/resources/video/upload"
+                     f"?prefix={urllib.parse.quote(prefix)}&invalidate=true")
+              req = urllib.request.Request(url, method='DELETE')
+              req.add_header('Authorization', f'Basic {kunci}')
+              try:
+                  with urllib.request.urlopen(req) as res:
+                      data = json.load(res)
+                  jumlah = len(data.get('deleted', {}))
+                  if jumlah:
+                      print(f"{tanggal}: {jumlah} video dihapus")
+              except Exception as e:
+                  print(f"{tanggal}: gagal - {e}")
+          print("Selesai")
+          PY
